@@ -31,7 +31,7 @@ Once you click the start work button, it will light up blue, indicating that a r
 For example, for the Cerber project ticket URL: `https://cpcs.atlassian.net/browse/CER-986`
     - **Jira Subdomain**: "cpcs"
     - **Jira Project Shortcode**: "CER"
-    - **Cerber Project ID**: 466 (The project ID in Cerber can be found on the page `https://cerber.cpcs.ws/projects` or by contacting the author if access to this page is restricted).
+    - **Cerber Project ID**: 18573fa7-ef15-4540-b0d7-c82b58bf31e9 (a UUID; the project ID in Cerber can be found on the page `https://cerber.cpcs.team/projects` or by contacting the author if access to this page is restricted).
 
    Repeat this for all projects you are working on (if needed).
 6. Click Save button (!)
@@ -70,7 +70,7 @@ In the plugin’s settings, add the Jira Subdomain, Jira Project Shortcode, and 
 A red button indicates an error occurred during communication with the Cerber server. You can check the Chrome developer tools for more information or submit the error to GitHub for analysis.
 
 ### 8. **How can I check the Cerber Project ID?**
-You can find the Cerber Project ID on the project page (`https://cerber.cpcs.ws/projects`) or contact the author if you don't have access to the page.
+You can find the Cerber Project ID on the project page (`https://cerber.cpcs.team/projects`) or contact the author if you don't have access to the page.
 
 ### 9. **Can I modify the Category IDs?**
 Yes, although Category IDs are mostly static, the option to modify them is available in case of changes in Cerber's setup or task categorization.

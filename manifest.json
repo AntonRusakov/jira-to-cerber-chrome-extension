@@ -11,7 +11,7 @@
   ],
   "host_permissions": [
     "https://*.atlassian.net/*",
-    "https://cerber.cpcs.ws/*"
+    "https://cerber.cpcs.team/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -31,7 +31,7 @@
       "run_at": "document_end"
     },
     {
-      "matches": ["*://cerber.cpcs.ws/*"],
+      "matches": ["*://cerber.cpcs.team/*"],
       "js": ["libs/localforage.min.js", "fetchToken.js"],
 	  "css": ["styles.css"],
       "run_at": "document_end"

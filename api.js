@@ -10,14 +10,14 @@ function sendRequest(url, method, headers, body) {
     });
 }
 
-async function getTaskId(token, projectId, query) {
-    const url = `/projects/tasks/search?project=${projectId}&query=${query}`;
+async function getTaskId(projectId, query) {
+    const url = `/projects/${projectId}/tasks?page=1&size=8&term=${encodeURIComponent(query)}`;
     const response = await sendRequest(url, 'GET', {
         'Accept': 'application/json, text/plain, */*',
-        'X-Token': token
+        'X-Content-Scope': 'TINY'
     });
     if (response.success && response?.data?.total === 1) {
-        return response.data.content[0].id;
+        return response.data.items[0].id;
     }
     return null;
 }
@@ -26,9 +26,9 @@ function fetchToken() {
     return new Promise((resolve, reject) => {
         chrome.runtime.sendMessage({action: "fetchToken"}, (response) => {
             if (response && response.success) {
-                resolve(response.token);
+                resolve(true);
             } else {
-                console.error('Error fetching token:', response.message);
+                console.error('Error fetching token:', response && response.message);
                 reject(response ? response.message : 'No response from background script');
             }
         });

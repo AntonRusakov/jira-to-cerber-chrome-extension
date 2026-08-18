@@ -49,7 +49,7 @@ function addCopyButtons() {
             ];
 
             categories.forEach(category => {
-                const sendRequestButton = createSendRequestButton(ticketNumber, textToCopy3, '/timers/create', category.name, category.id);
+                const sendRequestButton = createSendRequestButton(ticketNumber, textToCopy3, '/timers/', category.name, category.id);
                 buttons.push({button: sendRequestButton});
             });
 

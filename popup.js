@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div>
             <label>Cerber Project ID</label>
-            <input type="text" class="project_id" placeholder="466" value="${projectId}">
+            <input type="text" class="project_id" placeholder="18573fa7-ef15-4540-b0d7-c82b58bf31e9" value="${projectId}">
           </div>
           <div>
             <label>&nbsp;</label>

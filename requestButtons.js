@@ -54,9 +54,7 @@ function createSendRequestButton(ticketNumber, ticketTitle, apiUrl, category, ca
     sendRequestButton.addEventListener('click', async () => {
         try {
             highlightButtonInProgress(sendRequestButton);
-            const token = await fetchToken();
-
-            const currentTime = new Date().toISOString();
+            await fetchToken();
 
             const settings = await getSettings();
             const ticketShortcode = ticketNumber?.split('-')?.[0];
@@ -71,25 +69,23 @@ function createSendRequestButton(ticketNumber, ticketTitle, apiUrl, category, ca
 
             const selectedLocation = settings.selectedLocation;
 
-            const taskId = await getTaskId(token, projectId, ticketNumber);
+            const taskId = await getTaskId(projectId, ticketNumber);
 
             const requestBody = {
                 title: ticketTitle,
-                project: projectId,
-                category: categoryId,
-                type: selectedLocation || 'WFH',
-                start: currentTime
+                project_id: projectId,
+                category_id: categoryId,
+                timer_type: selectedLocation === 'OFFICE' ? 'FROM_OFFICE' : 'FROM_HOME'
             };
 
             if (taskId) {
-                requestBody.task = taskId;
+                requestBody.task_id = taskId;
             }
 
             const response = await sendRequest(apiUrl, 'POST', {
                 'Accept': 'application/json, text/plain, */*',
-                'Content-Type': 'application/json;charset=UTF-8',
-                'X-Token': token,
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36'
+                'Content-Type': 'application/json',
+                'X-Content-Scope': 'OWNER'
             }, requestBody);
 
             console.log('response', response);
