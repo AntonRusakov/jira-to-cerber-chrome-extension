@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "JIRA-Cerber | Copy Ticket Info/Start Cerber Timer",
-  "version": "0.10.6",
-  "description": "Adds Cerber's buttons next to JIRA actions",
+  "name": "Cerber Timers | Jira & Google Calendar",
+  "version": "0.11.0",
+  "description": "Adds Cerber timer buttons next to JIRA actions and Google Calendar events",
   "permissions": [
     "clipboardWrite",
     "activeTab",
@@ -11,7 +11,8 @@
   ],
   "host_permissions": [
     "https://*.atlassian.net/*",
-    "https://cerber.cpcs.team/*"
+    "https://cerber.cpcs.team/*",
+    "https://calendar.google.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -35,6 +36,12 @@
       "js": ["libs/localforage.min.js", "fetchToken.js"],
 	  "css": ["styles.css"],
       "run_at": "document_end"
+    },
+    {
+      "matches": ["https://calendar.google.com/*"],
+      "js": ["api.js", "calendar-content.js"],
+      "css": ["calendar-content.css"],
+      "run_at": "document_idle"
     }
   ]
 }

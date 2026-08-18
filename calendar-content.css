@@ -1,0 +1,93 @@
+.timer-btn {
+  position: absolute !important;
+  top: 2px !important;
+  right: 2px !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  background: white !important;
+  border: 1px solid #ddd !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  font-size: 14px !important;
+  z-index: 999999 !important;
+  transition: all 0.3s ease !important;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1) !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  -ms-user-select: none !important;
+  transform: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  line-height: 1 !important;
+  font-family: Arial, sans-serif !important;
+  font-weight: normal !important;
+  text-decoration: none !important;
+  color: #333 !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+}
+
+/* Ensure timer button stays visible even with Google Calendar's dynamic styles */
+.timer-btn[data-extension-button="timer"] {
+  position: absolute !important;
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 999999 !important;
+}
+
+/* Prevent Google Calendar from hiding our buttons */
+[data-timer-processed="true"] .timer-btn {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.timer-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+}
+
+.timer-notification {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  padding: 15px 20px;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  z-index: 10000;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  max-width: 300px;
+  opacity: 0;
+  transform: translateX(400px);
+  transition: all 0.3s ease;
+}
+
+.timer-notification.show {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.timer-notification.success {
+  border-left: 4px solid #28a745;
+  color: #155724;
+}
+
+.timer-notification.error {
+  border-left: 4px solid #dc3545;
+  color: #721c24;
+}
