@@ -309,7 +309,8 @@ function findEventContainer(event) {
 
 // ---------------- Hover-попап для старту таймера ----------------
 
-const HOVER_HIDE_DELAY = 250;   // мс після виходу курсора до приховування
+const HOVER_HIDE_DELAY = 250;
+const SWITCH_DELAY = 300;       // мс затримки перед перемиканням попапа на іншу подію   // мс після виходу курсора до приховування
 const SUCCESS_CLOSE_DELAY = 500;   // попап закривається через 0.5с після успіху
 const SUCCESS_HOLD_DELAY = 1500;   // скільки кнопка в події тримає зелений ✓
 const ERROR_RESET_DELAY = 1000;
@@ -329,7 +330,8 @@ const popupState = {
   el: null,
   eventElement: null,
   anchor: null,
-  showTimer: null,
+  switchTimer: null,   // відкладене перемикання попапа на іншу подію
+  raised: [],          // елементи, яким тимчасово підняли z-index
   hideTimer: null,
   refresh: null
 };
@@ -371,14 +373,25 @@ function updateMarkerState(marker, eventElement) {
 function attachHoverPopup(eventElement, anchor) {
   if (eventElement._cerberHoverAttached) return; // маркер могли додати повторно
   eventElement._cerberHoverAttached = true;
+  const open = () => openPopup(eventElement, findMarkerHost(eventElement) || anchor);
+
   eventElement.addEventListener('mouseenter', () => {
     clearTimeout(popupState.hideTimer);
+    clearTimeout(popupState.switchTimer);
     if (popupState.el && popupState.eventElement === eventElement) return;
     if (isPopupBusy()) return; // не перемикаємось, поки йде запит
-    // Показуємо попап і рамку одразу, без затримки
-    openPopup(eventElement, findMarkerHost(eventElement) || anchor);
+
+    if (popupState.el && isOnPathToPopup(eventElement)) {
+      // Подія лежить між активною подією та її попапом: курсор, імовірно, просто
+      // проходить через неї до попапа. Перемикаємось лише якщо курсор тут затримався.
+      popupState.switchTimer = setTimeout(open, SWITCH_DELAY);
+    } else {
+      // В усіх інших випадках — одразу, без затримки
+      open();
+    }
   });
   eventElement.addEventListener('mouseleave', () => {
+    clearTimeout(popupState.switchTimer);
     scheduleHide();
   });
 }
@@ -397,11 +410,63 @@ function scheduleHide() {
   }, HOVER_HIDE_DELAY);
 }
 
+// Чи перетинає подія "коридор" між активною подією та її попапом
+function isOnPathToPopup(eventElement) {
+  if (!popupState.el || !popupState.anchor || !document.contains(popupState.anchor)) return false;
+  const a = popupState.anchor.getBoundingClientRect();
+  const p = popupState.el.getBoundingClientRect();
+  // Попап стоїть праворуч/ліворуч на рівні верху події, тож курсор іде до нього
+  // горизонтально в межах висоти самої події
+  const corridor = {
+    left: Math.min(a.left, p.left),
+    right: Math.max(a.right, p.right),
+    top: a.top,
+    bottom: a.bottom
+  };
+  // Горизонтально — лише проміжок між подією та попапом
+  if (p.left >= a.right) { corridor.left = a.left + a.width / 2; corridor.right = p.left; }
+  else if (p.right <= a.left) { corridor.left = p.right; corridor.right = a.left + a.width / 2; }
+  const r = eventElement.getBoundingClientRect();
+  return r.left < corridor.right && r.right > corridor.left &&
+         r.top < corridor.bottom && r.bottom > corridor.top;
+}
+
+// Події, що перекриваються (дві зустрічі в один час), Google малює одна поверх одної.
+// Активну подію піднімаємо нагору, щоб її кнопку ▶ не закривала сусідня, а шлях
+// курсора до попапа проходив по самій події. Піднімаємо сам елемент і його
+// позиціоновані предки, доки вони не містять інших подій.
+function raiseEvent(eventElement) {
+  lowerEvent();
+  const selector = '[data-eventid], [data-eventchip]';
+  let node = eventElement;
+  for (let depth = 0; node && node !== document.body && depth < 4; depth++) {
+    if (node !== eventElement) {
+      const others = Array.from(node.querySelectorAll(selector))
+        .filter(el => el !== eventElement && !eventElement.contains(el) && !el.contains(eventElement));
+      if (others.length) break;
+    }
+    if (window.getComputedStyle(node).position !== 'static') {
+      popupState.raised.push({ node, zIndex: node.style.getPropertyValue('z-index'), priority: node.style.getPropertyPriority('z-index') });
+      node.style.setProperty('z-index', '1000', 'important');
+    }
+    node = node.parentElement;
+  }
+}
+
+function lowerEvent() {
+  popupState.raised.forEach(({ node, zIndex, priority }) => {
+    if (zIndex) node.style.setProperty('z-index', zIndex, priority);
+    else node.style.removeProperty('z-index');
+  });
+  popupState.raised = [];
+}
+
 function closePopup() {
   clearTimeout(popupState.hideTimer);
-  clearTimeout(popupState.showTimer);
+  clearTimeout(popupState.switchTimer);
   if (popupState.el) popupState.el.remove();
   if (popupState.eventElement) popupState.eventElement.classList.remove('cerber-cal-active');
+  lowerEvent();
   popupState.el = null;
   popupState.eventElement = null;
   popupState.anchor = null;
@@ -531,7 +596,10 @@ function openPopup(eventElement, anchor) {
       e.stopPropagation();
     });
   });
-  pop.addEventListener('mouseenter', () => clearTimeout(popupState.hideTimer));
+  pop.addEventListener('mouseenter', () => {
+    clearTimeout(popupState.hideTimer);
+    clearTimeout(popupState.switchTimer); // дійшли до попапа — не перемикаємось
+  });
   pop.addEventListener('mouseleave', () => scheduleHide());
 
   document.body.appendChild(pop);
@@ -540,6 +608,7 @@ function openPopup(eventElement, anchor) {
   popupState.anchor = anchor;
   popupState.refresh = refresh;
   eventElement.classList.add('cerber-cal-active');
+  raiseEvent(eventElement);
   positionPopup(pop, anchor);
 }
 
