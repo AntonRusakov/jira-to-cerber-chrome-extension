@@ -42,12 +42,12 @@ On `calendar.google.com`, every event gets a small **corner marker** in its top-
 1. If a project is selected, the corner turns into a blue **▶ play button** inside the event. Click it to start the timer right away, without moving to the popup.
 2. A **popup** opens next to the event:
    - **Timer title.** Defaults to the event title, but you can edit it. **Enter** starts the timer. **Esc** in the field restores the event title, and a second **Esc** closes the popup.
-   - **Project dropdown.** Lists the projects from the *Projects* settings tab. The keyword match is preselected, with the hint *"Подобран по ключевому слову"*. If nothing matched, choose a project by hand. Your choice is remembered for that event until the page is reloaded.
+   - **Project dropdown.** Lists the projects from the *Projects* settings tab. The keyword match is preselected, with the hint *"Підібрано за ключовим словом"*. If nothing matched, choose a project by hand. Your choice is remembered for that event until the page is reloaded.
    - **▶ button.** Starts the timer.
 
 **Start feedback.** The play button in the event and the ▶ button in the popup always show the same state:
 - **Blue spinner:** the request is in progress.
-- **Green ✓:** the timer started. A *"Таймер запущен"* toast appears and the popup closes after half a second.
+- **Green ✓:** the timer started. A *"Таймер запущено"* toast appears and the popup closes after half a second.
 - **Red ✕:** the timer could not start. An error toast shows the reason, and after a second the button is ready to retry.
 - If Cerber does not answer within 20 seconds, the start counts as failed.
 
@@ -105,7 +105,7 @@ Add **keyword → project** mappings, for example `Coastal Marinas` → Coastal 
 #### Export / Import settings
 Under the **Save** button:
 - **Export JSON** downloads all saved settings to `cerber-timers-settings-YYYY-MM-DD.json`. Export uses the *saved* settings, so click Save first if you changed something.
-- **"Не включать пароль в экспорт"** (don't include the password) is on by default. Turn it off only if you really need the password in the file, since it is stored there in plain text.
+- **"Не включати пароль в експорт"** (don't include the password) is on by default. Turn it off only if you really need the password in the file, since it is stored there in plain text.
 - **Import JSON** loads settings from such a file. It also accepts a plain settings object. After a confirmation, the imported settings are saved straight away. Only the fields present in the file are overwritten, so importing a file without a password keeps your current one.
 
 ---

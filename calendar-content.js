@@ -309,8 +309,8 @@ function findEventContainer(event) {
 
 // ---------------- Hover-попап для старту таймера ----------------
 
-const HOVER_HIDE_DELAY = 250;
-const SWITCH_DELAY = 300;       // мс затримки перед перемиканням попапа на іншу подію   // мс після виходу курсора до приховування
+const HOVER_HIDE_DELAY = 250;   // мс після виходу курсора до приховування попапа
+const SWITCH_DELAY = 300;       // мс затримки перед перемиканням попапа на іншу подію
 const SUCCESS_CLOSE_DELAY = 500;   // попап закривається через 0.5с після успіху
 const SUCCESS_HOLD_DELAY = 1500;   // скільки кнопка в події тримає зелений ✓
 const ERROR_RESET_DELAY = 1000;
@@ -491,7 +491,7 @@ function buildProjectOptions(select, selectedId) {
   select.innerHTML = '';
   const placeholder = document.createElement('option');
   placeholder.value = '';
-  placeholder.textContent = projects.length ? '— выберите проект —' : '— нет проектов в настройках —';
+  placeholder.textContent = projects.length ? '— оберіть проєкт —' : '— немає проєктів у налаштуваннях —';
   select.appendChild(placeholder);
   projects.forEach(project => {
     const option = document.createElement('option');
@@ -502,7 +502,7 @@ function buildProjectOptions(select, selectedId) {
   if (selectedId && !projects.some(p => p.projectId === selectedId)) {
     const option = document.createElement('option');
     option.value = selectedId;
-    option.textContent = `(нет в списке) ${selectedId}`;
+    option.textContent = `(немає в списку) ${selectedId}`;
     select.appendChild(option);
   }
   select.value = selectedId || '';
@@ -520,10 +520,10 @@ function openPopup(eventElement, anchor) {
   pop.className = 'cerber-pop' + (isDarkPage() ? ' cerber-pop--dark' : '');
   pop.innerHTML = `
     <input type="text" class="cerber-pop__title" spellcheck="false"
-           title="Название таймера — можно изменить (Enter — запустить)">
+           title="Назва таймера — можна змінити (Enter — запустити)">
     <div class="cerber-pop__row">
       <select class="cerber-pop__select"></select>
-      <button type="button" class="cerber-pop__start" title="Запустить таймер"></button>
+      <button type="button" class="cerber-pop__start" title="Запустити таймер"></button>
     </div>
     <div class="cerber-pop__hint"></div>
   `;
@@ -544,9 +544,9 @@ function openPopup(eventElement, anchor) {
     startBtn.disabled = state === 'idle' ? !select.value : true;
     const titleChanged = titleInput.value.trim() && titleInput.value.trim() !== title;
     titleInput.classList.toggle('cerber-pop__title--changed', !!titleChanged);
-    if (!select.value) hint.textContent = 'Проект не найден — выберите из списка';
-    else if (titleChanged) hint.textContent = 'Название изменено — Esc в поле вернёт исходное';
-    else if (autoMatched && select.value === projectId) hint.textContent = 'Подобран по ключевому слову';
+    if (!select.value) hint.textContent = 'Проєкт не знайдено — оберіть зі списку';
+    else if (titleChanged) hint.textContent = 'Назву змінено — Esc у полі поверне початкову';
+    else if (autoMatched && select.value === projectId) hint.textContent = 'Підібрано за ключовим словом';
     else hint.textContent = '';
   };
   refresh();
@@ -636,7 +636,7 @@ async function runTimer(eventElement, projectId) {
     createTimer(title, projectId),
     new Promise(resolve => {
       timeoutId = setTimeout(() => {
-        showNotification('Cerber не ответил за 20 секунд — таймер, возможно, не создан', 'error');
+        showNotification('Cerber не відповів за 20 секунд — таймер, можливо, не створено', 'error');
         resolve(false);
       }, TIMEOUT_MS);
     })
@@ -646,7 +646,7 @@ async function runTimer(eventElement, projectId) {
 
   if (ok) {
     const project = getProjectsList().find(p => p.projectId === projectId);
-    showNotification(`Таймер запущен: "${title}"${project ? ` — ${project.name}` : ''}`, 'success');
+    showNotification(`Таймер запущено: "${title}"${project ? ` — ${project.name}` : ''}`, 'success');
     setTimeout(() => {
       if (popupState.eventElement === eventElement) closePopup();
     }, SUCCESS_CLOSE_DELAY);
@@ -659,7 +659,7 @@ async function runTimer(eventElement, projectId) {
   }
 }
 
-// Уголок, що при наведенні на подію з підібраним проєктом перетворюється на кнопку ▶
+// Кутик, що при наведенні на подію з підібраним проєктом перетворюється на кнопку ▶
 function renderMarker(marker, state) {
   marker.dataset.state = state;
   marker.classList.toggle('cerber-cal-marker--run', state !== 'idle');
@@ -672,7 +672,7 @@ function renderMarker(marker, state) {
 }
 
 function setupMarkerPlayButton(marker, eventElement) {
-  marker.title = 'Запустить таймер';
+  marker.title = 'Запустити таймер';
   renderMarker(marker, getRunState(eventElement));
 
   // Не даємо Google Calendar відкрити картку події / почати drag
@@ -848,7 +848,7 @@ function findProjectId(title) {
 // Створює таймер у Cerber. Повертає true при успіху; помилки показує нотифікацією.
 async function createTimer(title, projectId) {
   if (!settings || !settings.meeting_category_id) {
-    showNotification('Будь ласка, налаштуйте extension (Meeting Category ID на вкладці Jira)', 'error');
+    showNotification('Будь ласка, налаштуйте extension (Meeting Category ID на вкладці General)', 'error');
     return false;
   }
   if (!projectId) {

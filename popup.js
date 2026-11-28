@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // ---- Projects registry (общий список "имя проекта" -> Cerber Project ID) ----
+    // ---- Projects registry (спільний список "назва проєкту" -> Cerber Project ID) ----
 
     function getProjectsList() {
         return [...projectsListContainer.querySelectorAll('.two-col-mapping')].map(row => ({
@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function populateProjectSelect(selectEl, selectedValue = '') {
         const projects = getProjectsList();
-        selectEl.innerHTML = '<option value="">— выберите проект —</option>';
+        selectEl.innerHTML = '<option value="">— оберіть проєкт —</option>';
         projects.forEach(project => {
             const option = document.createElement('option');
             option.value = project.projectId;
@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (selectedValue && !projects.some(project => project.projectId === selectedValue)) {
             const option = document.createElement('option');
             option.value = selectedValue;
-            option.textContent = `(нет в списке проектов) ${selectedValue}`;
+            option.textContent = `(немає в списку проєктів) ${selectedValue}`;
             selectEl.appendChild(option);
         }
         selectEl.value = selectedValue;
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const row = document.createElement('div');
         row.className = 'two-col-mapping';
         row.innerHTML = `
-          <input type="text" class="project-name" placeholder="Название проекта" value="${name}">
+          <input type="text" class="project-name" placeholder="Назва проєкту" value="${name}">
           <input type="text" class="project-uuid" placeholder="Cerber Project ID (UUID)" value="${projectId}">
           <button type="button" class="remove-mapping">X</button>
         `;
@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const mappingDiv = document.createElement('div');
         mappingDiv.className = 'two-col-mapping';
         mappingDiv.innerHTML = `
-          <input type="text" class="keyword" placeholder="Ключевое слово" value="${keyword}">
+          <input type="text" class="keyword" placeholder="Ключове слово" value="${keyword}">
           <select class="projectId project-select"></select>
           <button type="button" class="remove-mapping">X</button>
         `;
@@ -227,11 +227,11 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             json = JSON.parse(text);
         } catch (e) {
-            throw new Error('Файл не является корректным JSON');
+            throw new Error('Файл не є коректним JSON');
         }
         const source = (json && json.format === EXPORT_FORMAT && json.settings) ? json.settings : json;
         if (!source || typeof source !== 'object' || Array.isArray(source)) {
-            throw new Error('Неверный формат файла настроек');
+            throw new Error('Невірний формат файлу налаштувань');
         }
 
         const settings = {};
@@ -239,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!(key in source)) return;
             const value = source[key];
             if (ARRAY_KEYS.includes(key)) {
-                if (!Array.isArray(value)) throw new Error(`Поле "${key}" должно быть массивом`);
+                if (!Array.isArray(value)) throw new Error(`Поле "${key}" має бути масивом`);
                 settings[key] = value.filter(item => item && typeof item === 'object');
             } else if (key === 'selectedLocation') {
                 if (value === 'OFFICE' || value === 'WFH') settings[key] = value;
@@ -249,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         if (!Object.keys(settings).length) {
-            throw new Error('В файле не найдено ни одной известной настройки');
+            throw new Error('У файлі не знайдено жодного відомого налаштування');
         }
         return settings;
     }
@@ -261,22 +261,22 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 settings = parseImportedSettings(reader.result);
             } catch (e) {
-                alert(`Импорт не выполнен: ${e.message}`);
+                alert(`Імпорт не виконано: ${e.message}`);
                 return;
             }
-            if (!confirm(`Импортировать настройки (${Object.keys(settings).length} полей)? Текущие значения этих полей будут перезаписаны.`)) {
+            if (!confirm(`Імпортувати налаштування (полів: ${Object.keys(settings).length})? Поточні значення цих полів буде перезаписано.`)) {
                 return;
             }
             chrome.storage.sync.set(settings, () => {
                 if (chrome.runtime.lastError) {
-                    alert(`Ошибка сохранения: ${chrome.runtime.lastError.message}`);
+                    alert(`Помилка збереження: ${chrome.runtime.lastError.message}`);
                     return;
                 }
                 loadSettings();
                 alert('Settings imported');
             });
         };
-        reader.onerror = () => alert('Не удалось прочитать файл');
+        reader.onerror = () => alert('Не вдалося прочитати файл');
         reader.readAsText(file);
     }
 

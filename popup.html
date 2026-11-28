@@ -310,36 +310,36 @@
             <input type="text" id="bug_fixing_category_id" name="bug_fixing_category_id" value="13">
         </div>
     </div>
-    <p class="hint">Category "Meeting" также используется таймерами из Google Calendar. Все параметры этой вкладки — общие для Jira и Calendar.</p>
+    <p class="hint">Категорія "Meeting" також використовується таймерами з Google Calendar. Усі параметри цієї вкладки — спільні для Jira та Calendar.</p>
 </div>
 
 <div class="tab-panel" id="tab-projects">
-    <p class="hint">Единый список проектов Cerber. Используется в выпадающих списках на вкладках Jira и Calendar.</p>
+    <p class="hint">Єдиний список проєктів Cerber. Використовується у випадних списках на вкладках Jira та Calendar.</p>
     <div id="projectsList"></div>
     <button type="button" id="addProject">Add Project</button>
 </div>
 
 <div class="tab-panel" id="tab-jira">
-    <label>Jira Project Mappings (subdomain + shortcode → проект):</label>
+    <label>Jira Project Mappings (subdomain + shortcode → проєкт):</label>
     <div id="projectMappings"></div>
     <button type="button" id="addMapping">Add Project Mapping</button>
 </div>
 
 <div class="tab-panel" id="tab-calendar">
-    <p class="hint">Таймеры из Google Calendar создаются в категории "Meeting" (см. вкладку Jira) и с направлением "Work from" из вкладки General.</p>
-    <label>Calendar Project Mappings (ключевое слово в названии события → проект):</label>
+    <p class="hint">Таймери з Google Calendar створюються в категорії "Meeting" та з налаштуванням "Work from" — обидва на вкладці General.</p>
+    <label>Calendar Project Mappings (ключове слово в назві події → проєкт):</label>
     <div id="calendarProjectMappings"></div>
     <button type="button" id="addCalendarMapping">Add Calendar Mapping</button>
 </div>
 
 <button id="save">Save</button>
 <div class="backup-row">
-    <button type="button" id="exportSettings" title="Скачать все сохранённые настройки в JSON-файл">Export JSON</button>
-    <button type="button" id="importSettings" title="Загрузить настройки из JSON-файла (перезапишет текущие)">Import JSON</button>
+    <button type="button" id="exportSettings" title="Завантажити всі збережені налаштування в JSON-файл">Export JSON</button>
+    <button type="button" id="importSettings" title="Завантажити налаштування з JSON-файлу (перезапише поточні)">Import JSON</button>
 </div>
 <label class="export-option">
     <input type="checkbox" id="excludePassword" checked>
-    Не включать пароль в экспорт
+    Не включати пароль в експорт
 </label>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 <script src="popup.js"></script>
