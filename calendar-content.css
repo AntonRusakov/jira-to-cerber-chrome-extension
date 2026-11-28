@@ -1,38 +1,123 @@
-/* ---------- Маркер на події: "загнутий кут" у правому верхньому куті ----------
-   Займає 10x10px, тож влазить навіть у 15-хвилинну подію.
-   Жовтий — проєкт не підібрано, зелений — підібрано за ключовим словом / обрано вручну. */
+/* ---------- Маркер на події ----------
+   У спокої — "загнутий кут" 10x10px у правому верхньому куті (влазить навіть у 15-хв подію).
+   Жовтий — проєкт не підібрано, зелений — підібрано за ключовим словом / обрано вручну.
+   При наведенні на подію з підібраним проєктом кут "розгортається" в кнопку ▶,
+   яку можна натиснути прямо в події, не переводячи курсор у попап.
+   Розміри обмежені висотою плашки (--cerber-marker-max задається з JS). */
 .cerber-cal-marker {
   position: absolute !important;
   top: 0 !important;
   right: 0 !important;
   left: auto !important;
   bottom: auto !important;
-  width: 10px !important;
-  height: 10px !important;
+  width: min(10px, var(--cerber-marker-max, 10px)) !important;
+  height: min(10px, var(--cerber-marker-max, 10px)) !important;
   margin: 0 !important;
   padding: 0 !important;
   border: none !important;
   box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
   background: #f5b400 !important;
-  /* Трикутник у правому верхньому куті; заокруглення кута задається inline під плашку */
-  clip-path: polygon(0 0, 100% 0, 100% 100%) !important;
+  color: #fff !important;
+  border-radius: 0 var(--cerber-corner-radius, 0px) 0 0 !important;
+  /* Трикутник з 4 точок — щоб плавно анімувався в прямокутник кнопки */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 100% 100%) !important;
   z-index: 5 !important;
   pointer-events: none !important;
+  cursor: pointer !important;
   opacity: 0.9 !important;
-  transition: width 0.15s ease, height 0.15s ease, opacity 0.15s ease !important;
+  transition: width 0.15s ease, height 0.15s ease, clip-path 0.15s ease,
+              border-radius 0.15s ease, background-color 0.2s ease, opacity 0.15s ease !important;
+}
+
+/* Іконка всередині видна лише в режимі кнопки */
+.cerber-cal-marker > * {
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  pointer-events: none;
+}
+
+.cerber-cal-marker svg {
+  width: auto !important;
+  height: 80% !important;
+  max-height: 14px !important;
+  display: block !important;
+}
+
+.cerber-cal-marker .cerber-pop__spinner {
+  width: 55% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+  max-width: 11px;
+  border-width: 2px;
+  box-sizing: border-box;
 }
 
 .cerber-cal-marker.cerber-cal-marker--matched {
-  background: #34c759 !important;
+  background: #188038 !important;
 }
 
-/* При наведенні на подію кут збільшується — видно, що є дія */
+/* Наведення на подію без проєкту — кут просто збільшується (дія — в попапі) */
 [data-timer-processed="true"]:hover .cerber-cal-marker,
 .cerber-cal-active .cerber-cal-marker {
-  width: 14px !important;
-  height: 14px !important;
+  width: min(14px, var(--cerber-marker-max, 14px)) !important;
+  height: min(14px, var(--cerber-marker-max, 14px)) !important;
   opacity: 1 !important;
 }
+
+/* Наведення на подію з проєктом (або йде запуск) — кут стає кнопкою ▶ */
+[data-timer-processed="true"]:hover .cerber-cal-marker.cerber-cal-marker--matched,
+.cerber-cal-active .cerber-cal-marker.cerber-cal-marker--matched,
+.cerber-cal-marker.cerber-cal-marker--run {
+  --cerber-pill-h: min(18px, var(--cerber-marker-max, 18px));
+  top: max(0px, calc((min(var(--cerber-marker-max, 18px), 24px) - var(--cerber-pill-h)) / 2)) !important;
+  right: 2px !important;
+  height: var(--cerber-pill-h) !important;
+  width: calc(var(--cerber-pill-h) * 1.6 + 4px) !important;
+  border-radius: 999px !important;
+  /* Зона обрізки трохи ширша за кнопку — щоб було видно білу обводку й тінь */
+  clip-path: polygon(-8px -8px, calc(100% + 8px) -8px, calc(100% + 8px) calc(100% + 8px), -8px calc(100% + 8px)) !important;
+  pointer-events: auto !important;
+  opacity: 1 !important;
+  /* Біла обводка + м'яка темна тінь: кнопка не зливається з будь-яким кольором події */
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px 1px rgba(0, 0, 0, 0.55) !important;
+  overflow: visible !important;
+}
+
+.cerber-cal-marker.cerber-cal-marker--matched[data-state="idle"]:hover,
+.cerber-cal-marker.cerber-cal-marker--run {
+  box-shadow: 0 0 0 1.5px #fff, 0 0 6px 2px rgba(255, 255, 255, 0.45), 0 1px 4px 1px rgba(0, 0, 0, 0.55) !important;
+}
+
+[data-timer-processed="true"]:hover .cerber-cal-marker.cerber-cal-marker--matched > *,
+.cerber-cal-active .cerber-cal-marker.cerber-cal-marker--matched > *,
+.cerber-cal-marker.cerber-cal-marker--run > * {
+  opacity: 1;
+}
+
+/* Кнопка ▶ до натискання — синя (як кнопка в попапі); зелений лише для успіху */
+[data-timer-processed="true"]:hover .cerber-cal-marker.cerber-cal-marker--matched[data-state="idle"],
+.cerber-cal-active .cerber-cal-marker.cerber-cal-marker--matched[data-state="idle"] {
+  background: #1a73e8 !important;
+}
+
+[data-timer-processed="true"] .cerber-cal-marker.cerber-cal-marker--matched[data-state="idle"]:hover {
+  background: #1765cc !important;
+  transform: scale(1.08) !important;
+}
+
+/* Стани запуску — вища специфічність, ніж у hover/matched, щоб колір не "перебивався" */
+.cerber-cal-marker.cerber-cal-marker--run[data-state="loading"] { background: #1a73e8 !important; cursor: progress !important; }
+.cerber-cal-marker.cerber-cal-marker--run[data-state="success"] { background: #34a853 !important; }
+.cerber-cal-marker.cerber-cal-marker--run[data-state="error"]   { background: #d93025 !important; }
+
+/* Під час запуску підсвічуємо всю подію кольором стану */
+[data-timer-processed="true"]:has(.cerber-cal-marker[data-state="loading"]) { outline: 2px solid #1a73e8 !important; outline-offset: 0 !important; }
+[data-timer-processed="true"]:has(.cerber-cal-marker[data-state="success"]) { outline: 2px solid #34a853 !important; outline-offset: 0 !important; }
+[data-timer-processed="true"]:has(.cerber-cal-marker[data-state="error"])   { outline: 2px solid #d93025 !important; outline-offset: 0 !important; }
 
 .cerber-cal-active {
   outline: 2px solid #f5b400 !important;
@@ -68,12 +153,47 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Назва таймера: виглядає як заголовок, але це поле вводу */
 .cerber-pop__title {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-weight: 500;
-  margin-bottom: 8px;
-  white-space: nowrap;
-  overflow: hidden;
   text-overflow: ellipsis;
+  outline: none;
+  cursor: text;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.cerber-pop__title:hover {
+  border-color: rgba(128, 128, 128, 0.45);
+}
+
+.cerber-pop__title:focus {
+  border-color: #1a73e8;
+  background: rgba(26, 115, 232, 0.06);
+}
+
+.cerber-pop__title:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.cerber-pop__title::placeholder {
+  color: inherit;
+  opacity: 0.45;
+}
+
+/* Назву змінено вручну — ледь помітна синя мітка зліва */
+.cerber-pop__title--changed {
+  border-left: 3px solid #1a73e8;
 }
 
 .cerber-pop__row {

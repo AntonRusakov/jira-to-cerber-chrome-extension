@@ -132,10 +132,21 @@ function addTimerButtons() {
           return;
         }
 
+        // Агрегований чип Google Tasks ("2 pending tasks") — таймер для нього не потрібен
+        if (isTaskChip(event)) {
+          event.setAttribute('data-timer-processed', 'skip');
+          return;
+        }
+
+        // Порожні службові елементи (без тексту) — пропускаємо
+        if (!getVisibleText(event)) {
+          return;
+        }
+
         // Маркер кріпимо до елемента, який малює кольоровий прямокутник події,
         // щоб кут точно збігався з кутом "плашки" (а не з внутрішнім текстовим блоком з padding)
         const eventContent = findMarkerHost(event);
-        if (!eventContent) return;
+        if (!eventContent) return; // немає видимої плашки — нема куди ставити маркер
 
         const rect = eventContent.getBoundingClientRect();
         if (rect.width <= 10 || rect.height <= 4) return; // Невидима / порожня подія
@@ -151,8 +162,11 @@ function addTimerButtons() {
         marker.className = 'cerber-cal-marker';
         marker.setAttribute('data-extension-button', 'timer');
         // Повторюємо заокруглення кута плашки
-        marker.style.setProperty('border-top-right-radius', hostStyle.borderTopRightRadius || '0', 'important');
+        marker.style.setProperty('--cerber-corner-radius', hostStyle.borderTopRightRadius || '0px');
+        // Максимальний розмір кута = висота плашки (щоб на 15-хв подіях не вилазив вниз)
+        marker.style.setProperty('--cerber-marker-max', `${Math.max(4, Math.floor(eventContent.clientHeight || rect.height))}px`);
         updateMarkerState(marker, event);
+        setupMarkerPlayButton(marker, event);
         eventContent.appendChild(marker);
 
         event.setAttribute('data-timer-processed', 'true');
@@ -245,7 +259,28 @@ function findMarkerHost(event) {
     }
     level = next;
   }
-  return event;
+  // Немає елемента з фоном — це не "плашка" події (напр. порожні комірки all-day рядка)
+  return null;
+}
+
+function getVisibleText(element) {
+  let text = '';
+  element.childNodes.forEach(function walk(node) {
+    if (node.nodeType === Node.TEXT_NODE) text += node.textContent;
+    else if (node.nodeType === Node.ELEMENT_NODE && !node.classList.contains('cerber-cal-marker')) {
+      node.childNodes.forEach(walk);
+    }
+  });
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+// Агрегований чип Google Tasks ("2 pending tasks") — таймер для нього не потрібен.
+// Окремі задачі з часом (іконка ◯) — звичайні слоти, на них маркер показуємо.
+function isTaskChip(event) {
+  const text = getVisibleText(event).toLowerCase();
+  const aria = (event.getAttribute('aria-label') || '').toLowerCase();
+  const counter = /^\d+\s+(\S+\s+)?(tasks?|задач\S*|завдан\S*)/;
+  return counter.test(text) || counter.test(aria);
 }
 
 function findEventContainer(event) {
@@ -274,13 +309,21 @@ function findEventContainer(event) {
 
 // ---------------- Hover-попап для старту таймера ----------------
 
-const HOVER_SHOW_DELAY = 300;   // мс наведення до показу попапа
 const HOVER_HIDE_DELAY = 250;   // мс після виходу курсора до приховування
-const SUCCESS_CLOSE_DELAY = 500;
+const SUCCESS_CLOSE_DELAY = 500;   // попап закривається через 0.5с після успіху
+const SUCCESS_HOLD_DELAY = 1500;   // скільки кнопка в події тримає зелений ✓
 const ERROR_RESET_DELAY = 1000;
 
 // Вибір проєкту користувачем для конкретної події (живе до перезавантаження сторінки)
 const manualProjectChoice = new Map();
+// Змінена користувачем назва таймера для конкретної події (живе до перезавантаження сторінки)
+const manualTimerTitle = new Map();
+
+// Назва таймера: змінена вручну в попапі або назва події
+function resolveTimerTitle(eventElement) {
+  const custom = manualTimerTitle.get(getEventKey(eventElement));
+  return (custom && custom.trim()) || getEventTitle(eventElement);
+}
 
 const popupState = {
   el: null,
@@ -288,8 +331,13 @@ const popupState = {
   anchor: null,
   showTimer: null,
   hideTimer: null,
-  busy: false
+  refresh: null
 };
+
+// Попап "зайнятий", поки для його події йде запуск таймера (або показується результат)
+function isPopupBusy() {
+  return !!(popupState.eventElement && getRunState(popupState.eventElement) !== 'idle');
+}
 
 const ICONS = {
   play: '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>',
@@ -326,12 +374,11 @@ function attachHoverPopup(eventElement, anchor) {
   eventElement.addEventListener('mouseenter', () => {
     clearTimeout(popupState.hideTimer);
     if (popupState.el && popupState.eventElement === eventElement) return;
-    if (popupState.busy) return; // не перемикаємось, поки йде запит
-    clearTimeout(popupState.showTimer);
-    popupState.showTimer = setTimeout(() => openPopup(eventElement, findMarkerHost(eventElement) || anchor), HOVER_SHOW_DELAY);
+    if (isPopupBusy()) return; // не перемикаємось, поки йде запит
+    // Показуємо попап і рамку одразу, без затримки
+    openPopup(eventElement, findMarkerHost(eventElement) || anchor);
   });
   eventElement.addEventListener('mouseleave', () => {
-    clearTimeout(popupState.showTimer);
     scheduleHide();
   });
 }
@@ -339,10 +386,11 @@ function attachHoverPopup(eventElement, anchor) {
 function scheduleHide() {
   clearTimeout(popupState.hideTimer);
   popupState.hideTimer = setTimeout(() => {
-    if (!popupState.el || popupState.busy) return;
+    if (!popupState.el || isPopupBusy()) return;
     // Поки відкритий нативний дропдаун select — не ховаємо
     const active = document.activeElement;
-    if (active && active.tagName === 'SELECT' && popupState.el.contains(active)) return;
+    // Поки відкритий дропдаун або користувач редагує назву — не ховаємо
+    if (active && (active.tagName === 'SELECT' || active.tagName === 'INPUT') && popupState.el.contains(active)) return;
     if (popupState.el.matches(':hover')) return;
     if (popupState.eventElement && popupState.eventElement.matches(':hover')) return;
     closePopup();
@@ -357,7 +405,7 @@ function closePopup() {
   popupState.el = null;
   popupState.eventElement = null;
   popupState.anchor = null;
-  popupState.busy = false;
+  popupState.refresh = null;
 }
 
 function isDarkPage() {
@@ -406,16 +454,17 @@ function openPopup(eventElement, anchor) {
   const pop = document.createElement('div');
   pop.className = 'cerber-pop' + (isDarkPage() ? ' cerber-pop--dark' : '');
   pop.innerHTML = `
-    <div class="cerber-pop__title"></div>
+    <input type="text" class="cerber-pop__title" spellcheck="false"
+           title="Название таймера — можно изменить (Enter — запустить)">
     <div class="cerber-pop__row">
       <select class="cerber-pop__select"></select>
       <button type="button" class="cerber-pop__start" title="Запустить таймер"></button>
     </div>
     <div class="cerber-pop__hint"></div>
   `;
-  const titleEl = pop.querySelector('.cerber-pop__title');
-  titleEl.textContent = title;
-  titleEl.title = title;
+  const titleInput = pop.querySelector('.cerber-pop__title');
+  titleInput.placeholder = title;
+  titleInput.value = resolveTimerTitle(eventElement);
 
   const select = pop.querySelector('.cerber-pop__select');
   const startBtn = pop.querySelector('.cerber-pop__start');
@@ -423,53 +472,62 @@ function openPopup(eventElement, anchor) {
   buildProjectOptions(select, projectId);
 
   const refresh = () => {
-    startBtn.disabled = !select.value || popupState.busy;
+    const state = getRunState(eventElement);
+    setStartButtonState(startBtn, state);
+    select.disabled = state !== 'idle';
+    titleInput.disabled = state !== 'idle';
+    startBtn.disabled = state === 'idle' ? !select.value : true;
+    const titleChanged = titleInput.value.trim() && titleInput.value.trim() !== title;
+    titleInput.classList.toggle('cerber-pop__title--changed', !!titleChanged);
     if (!select.value) hint.textContent = 'Проект не найден — выберите из списка';
+    else if (titleChanged) hint.textContent = 'Название изменено — Esc в поле вернёт исходное';
     else if (autoMatched && select.value === projectId) hint.textContent = 'Подобран по ключевому слову';
     else hint.textContent = '';
   };
-  setStartButtonState(startBtn, 'idle');
   refresh();
 
   select.addEventListener('change', () => {
     manualProjectChoice.set(getEventKey(eventElement), select.value);
-    const marker = anchor.querySelector('.cerber-cal-marker');
+    const marker = eventElement.querySelector('.cerber-cal-marker');
     if (marker) updateMarkerState(marker, eventElement);
     refresh();
   });
   select.addEventListener('blur', () => scheduleHide());
 
-  startBtn.addEventListener('click', async () => {
-    if (popupState.busy || !select.value) return;
-    popupState.busy = true;
-    select.disabled = true;
-    setStartButtonState(startBtn, 'loading');
-
-    const ok = await createTimer(title, select.value);
-    if (popupState.el !== pop) return; // попап вже закрили
-
-    if (ok) {
-      setStartButtonState(startBtn, 'success');
-      setTimeout(() => {
-        if (popupState.el === pop) closePopup();
-      }, SUCCESS_CLOSE_DELAY);
-    } else {
-      setStartButtonState(startBtn, 'error');
-      setTimeout(() => {
-        if (popupState.el !== pop) return;
-        popupState.busy = false;
-        select.disabled = false;
-        setStartButtonState(startBtn, 'idle');
-        refresh();
-        scheduleHide();
-      }, ERROR_RESET_DELAY);
+  titleInput.addEventListener('input', () => {
+    const value = titleInput.value.trim();
+    const key = getEventKey(eventElement);
+    if (value && value !== title) manualTimerTitle.set(key, titleInput.value);
+    else manualTimerTitle.delete(key);
+    refresh();
+  });
+  titleInput.addEventListener('focus', () => titleInput.select());
+  titleInput.addEventListener('blur', () => {
+    if (!titleInput.value.trim()) titleInput.value = title; // порожнє поле = назва події
+    scheduleHide();
+  });
+  titleInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (select.value) runTimer(eventElement, select.value);
+    } else if (e.key === 'Escape' && titleInput.value !== title) {
+      // Перший Esc — повертає назву події, другий — закриває попап
+      e.preventDefault();
+      e.stopPropagation();
+      titleInput.value = title;
+      manualTimerTitle.delete(getEventKey(eventElement));
+      refresh();
     }
   });
 
+  startBtn.addEventListener('click', () => {
+    if (select.value) runTimer(eventElement, select.value);
+  });
+
   // Не даємо Google Calendar обробляти кліки/клавіші всередині попапа
-  ['mousedown', 'mouseup', 'click', 'dblclick', 'keydown'].forEach(type => {
+  ['mousedown', 'mouseup', 'click', 'dblclick', 'keydown', 'keyup', 'keypress'].forEach(type => {
     pop.addEventListener(type, e => {
-      if (type === 'keydown' && e.key === 'Escape' && !popupState.busy) closePopup();
+      if (type === 'keydown' && e.key === 'Escape' && !isPopupBusy()) closePopup();
       e.stopPropagation();
     });
   });
@@ -480,8 +538,87 @@ function openPopup(eventElement, anchor) {
   popupState.el = pop;
   popupState.eventElement = eventElement;
   popupState.anchor = anchor;
+  popupState.refresh = refresh;
   eventElement.classList.add('cerber-cal-active');
   positionPopup(pop, anchor);
+}
+
+// ---------------- Запуск таймера (спільний для кнопки в події та в попапі) ----------------
+
+function getRunState(eventElement) {
+  return eventElement._cerberRun || 'idle';
+}
+
+function setRunState(eventElement, state) {
+  eventElement._cerberRun = state;
+  const marker = eventElement.querySelector('.cerber-cal-marker');
+  if (marker) renderMarker(marker, state);
+  if (popupState.eventElement === eventElement && popupState.refresh) popupState.refresh();
+}
+
+async function runTimer(eventElement, projectId) {
+  if (!projectId || getRunState(eventElement) !== 'idle') return;
+  const title = resolveTimerTitle(eventElement);
+
+  setRunState(eventElement, 'loading');
+  const TIMEOUT_MS = 20000;
+  let timeoutId;
+  const ok = await Promise.race([
+    createTimer(title, projectId),
+    new Promise(resolve => {
+      timeoutId = setTimeout(() => {
+        showNotification('Cerber не ответил за 20 секунд — таймер, возможно, не создан', 'error');
+        resolve(false);
+      }, TIMEOUT_MS);
+    })
+  ]);
+  clearTimeout(timeoutId);
+  setRunState(eventElement, ok ? 'success' : 'error');
+
+  if (ok) {
+    const project = getProjectsList().find(p => p.projectId === projectId);
+    showNotification(`Таймер запущен: "${title}"${project ? ` — ${project.name}` : ''}`, 'success');
+    setTimeout(() => {
+      if (popupState.eventElement === eventElement) closePopup();
+    }, SUCCESS_CLOSE_DELAY);
+    setTimeout(() => setRunState(eventElement, 'idle'), SUCCESS_HOLD_DELAY);
+  } else {
+    setTimeout(() => {
+      setRunState(eventElement, 'idle');
+      if (popupState.eventElement === eventElement) scheduleHide();
+    }, ERROR_RESET_DELAY);
+  }
+}
+
+// Уголок, що при наведенні на подію з підібраним проєктом перетворюється на кнопку ▶
+function renderMarker(marker, state) {
+  marker.dataset.state = state;
+  marker.classList.toggle('cerber-cal-marker--run', state !== 'idle');
+  marker.innerHTML = {
+    idle: ICONS.play,
+    loading: ICONS.spinner,
+    success: ICONS.ok,
+    error: ICONS.fail
+  }[state];
+}
+
+function setupMarkerPlayButton(marker, eventElement) {
+  marker.title = 'Запустить таймер';
+  renderMarker(marker, getRunState(eventElement));
+
+  // Не даємо Google Calendar відкрити картку події / почати drag
+  ['pointerdown', 'mousedown', 'mouseup', 'dblclick'].forEach(type => {
+    marker.addEventListener(type, e => {
+      e.stopPropagation();
+      e.preventDefault();
+    });
+  });
+  marker.addEventListener('click', e => {
+    e.stopPropagation();
+    e.preventDefault();
+    const projectId = resolveProjectId(eventElement, getEventTitle(eventElement));
+    if (projectId) runTimer(eventElement, projectId);
+  });
 }
 
 function positionPopup(pop, anchor) {
@@ -516,8 +653,11 @@ function setStartButtonState(button, state) {
 }
 
 // Попап прив'язаний до позиції події — при скролі календаря ховаємо його
-window.addEventListener('scroll', () => {
-  if (popupState.el && !popupState.busy) closePopup();
+window.addEventListener('scroll', (e) => {
+  if (!popupState.el || isPopupBusy()) return;
+  // Скрол всередині самого попапа (напр. текст у полі назви при End/Home/стрілках) — ігноруємо
+  if (e.target instanceof Node && popupState.el.contains(e.target)) return;
+  closePopup();
 }, true);
 
 function getEventTitle(eventElement) {
