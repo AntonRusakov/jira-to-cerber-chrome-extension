@@ -71,7 +71,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     } else if (request.action === "getSettings") {
         chrome.storage.sync.get(['analysis_category_id', 'development_category_id', 'meeting_category_id',
-            'bug_fixing_category_id', 'projectMappings', 'selectedLocation', 'calendarProjectMappings'], (result) => {
+            'bug_fixing_category_id', 'projectMappings', 'selectedLocation', 'calendarProjectMappings', 'projects'], (result) => {
             sendResponse(result);
         });
         return true;

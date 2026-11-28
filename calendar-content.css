@@ -1,65 +1,155 @@
-.timer-btn {
+/* ---------- Маркер на події: "загнутий кут" у правому верхньому куті ----------
+   Займає 10x10px, тож влазить навіть у 15-хвилинну подію.
+   Жовтий — проєкт не підібрано, зелений — підібрано за ключовим словом / обрано вручну. */
+.cerber-cal-marker {
   position: absolute !important;
-  top: 2px !important;
-  right: 2px !important;
-  width: 24px !important;
-  height: 24px !important;
-  min-width: 24px !important;
-  min-height: 24px !important;
-  background: white !important;
-  border: 1px solid #ddd !important;
-  border-radius: 50% !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  cursor: pointer !important;
-  font-size: 14px !important;
-  z-index: 999999 !important;
-  transition: all 0.3s ease !important;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1) !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  pointer-events: auto !important;
-  user-select: none !important;
-  -webkit-user-select: none !important;
-  -moz-user-select: none !important;
-  -ms-user-select: none !important;
-  transform: none !important;
+  top: 0 !important;
+  right: 0 !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: 10px !important;
+  height: 10px !important;
   margin: 0 !important;
   padding: 0 !important;
-  overflow: visible !important;
-  white-space: nowrap !important;
-  text-align: center !important;
-  line-height: 1 !important;
-  font-family: Arial, sans-serif !important;
-  font-weight: normal !important;
-  text-decoration: none !important;
-  color: #333 !important;
-  outline: none !important;
+  border: none !important;
   box-sizing: border-box !important;
+  background: #f5b400 !important;
+  /* Трикутник у правому верхньому куті; заокруглення кута задається inline під плашку */
+  clip-path: polygon(0 0, 100% 0, 100% 100%) !important;
+  z-index: 5 !important;
+  pointer-events: none !important;
+  opacity: 0.9 !important;
+  transition: width 0.15s ease, height 0.15s ease, opacity 0.15s ease !important;
 }
 
-/* Ensure timer button stays visible even with Google Calendar's dynamic styles */
-.timer-btn[data-extension-button="timer"] {
-  position: absolute !important;
-  display: flex !important;
-  visibility: visible !important;
+.cerber-cal-marker.cerber-cal-marker--matched {
+  background: #34c759 !important;
+}
+
+/* При наведенні на подію кут збільшується — видно, що є дія */
+[data-timer-processed="true"]:hover .cerber-cal-marker,
+.cerber-cal-active .cerber-cal-marker {
+  width: 14px !important;
+  height: 14px !important;
   opacity: 1 !important;
-  z-index: 999999 !important;
 }
 
-/* Prevent Google Calendar from hiding our buttons */
-[data-timer-processed="true"] .timer-btn {
-  display: flex !important;
-  visibility: visible !important;
-  opacity: 1 !important;
+.cerber-cal-active {
+  outline: 2px solid #f5b400 !important;
+  outline-offset: 0 !important;
+  border-radius: 4px;
 }
 
-.timer-btn:hover {
-  transform: scale(1.1);
-  box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+/* ---------- Попап ---------- */
+.cerber-pop {
+  position: fixed;
+  z-index: 2147483000;
+  width: 240px;
+  box-sizing: border-box;
+  padding: 10px 10px 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #202124;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.3;
+  animation: cerber-pop-in 0.12s ease-out;
 }
 
+.cerber-pop--dark {
+  background: #2d2e31;
+  color: #e8eaed;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+@keyframes cerber-pop-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.cerber-pop__title {
+  font-weight: 500;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cerber-pop__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cerber-pop__select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #c4c7c5;
+  background: #fff;
+  color: #202124;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cerber-pop--dark .cerber-pop__select {
+  background: #3c4043;
+  color: #e8eaed;
+  border-color: #5f6368;
+}
+
+.cerber-pop__start {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #fff;
+  background: #1a73e8;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.cerber-pop__start:hover:not(:disabled) { background: #1765cc; }
+.cerber-pop__start:active:not(:disabled) { transform: scale(0.92); }
+.cerber-pop__start:disabled { background: #9aa0a6; cursor: default; }
+.cerber-pop__start[data-state="loading"],
+.cerber-pop__start[data-state="loading"]:disabled { background: #1a73e8; cursor: progress; }
+.cerber-pop__start[data-state="success"],
+.cerber-pop__start[data-state="success"]:disabled { background: #34a853; }
+.cerber-pop__start[data-state="error"],
+.cerber-pop__start[data-state="error"]:disabled { background: #d93025; }
+
+.cerber-pop__start svg { display: block; }
+
+.cerber-pop__spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: cerber-spin 0.7s linear infinite;
+}
+
+@keyframes cerber-spin {
+  to { transform: rotate(360deg); }
+}
+
+.cerber-pop__hint {
+  margin-top: 6px;
+  min-height: 14px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+/* ---------- Нотифікації (помилки) ---------- */
 .timer-notification {
   position: fixed;
   top: 20px;
@@ -68,7 +158,7 @@
   border-radius: 8px;
   background: white;
   box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  z-index: 10000;
+  z-index: 2147483001;
   font-family: Arial, sans-serif;
   font-size: 14px;
   max-width: 300px;

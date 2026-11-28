@@ -191,6 +191,104 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ---- Export / Import (JSON) ----
+
+    const SETTINGS_KEYS = ['email', 'password', 'analysis_category_id', 'development_category_id',
+        'meeting_category_id', 'bug_fixing_category_id', 'selectedLocation',
+        'projects', 'projectMappings', 'calendarProjectMappings'];
+    const ARRAY_KEYS = ['projects', 'projectMappings', 'calendarProjectMappings'];
+    const EXPORT_FORMAT = 'cerber-timers-settings';
+
+    function exportSettings() {
+        const excludePassword = document.getElementById('excludePassword').checked;
+        const keys = excludePassword ? SETTINGS_KEYS.filter(key => key !== 'password') : SETTINGS_KEYS;
+        chrome.storage.sync.get(keys, (result) => {
+            const data = {
+                format: EXPORT_FORMAT,
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                settings: result
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cerber-timers-settings-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+    }
+
+    // Приймає як файл експорту ({format, settings}), так і "голий" об'єкт налаштувань
+    function parseImportedSettings(text) {
+        let json;
+        try {
+            json = JSON.parse(text);
+        } catch (e) {
+            throw new Error('Файл не является корректным JSON');
+        }
+        const source = (json && json.format === EXPORT_FORMAT && json.settings) ? json.settings : json;
+        if (!source || typeof source !== 'object' || Array.isArray(source)) {
+            throw new Error('Неверный формат файла настроек');
+        }
+
+        const settings = {};
+        SETTINGS_KEYS.forEach(key => {
+            if (!(key in source)) return;
+            const value = source[key];
+            if (ARRAY_KEYS.includes(key)) {
+                if (!Array.isArray(value)) throw new Error(`Поле "${key}" должно быть массивом`);
+                settings[key] = value.filter(item => item && typeof item === 'object');
+            } else if (key === 'selectedLocation') {
+                if (value === 'OFFICE' || value === 'WFH') settings[key] = value;
+            } else if (value !== null && value !== undefined) {
+                settings[key] = String(value);
+            }
+        });
+
+        if (!Object.keys(settings).length) {
+            throw new Error('В файле не найдено ни одной известной настройки');
+        }
+        return settings;
+    }
+
+    function importSettingsFromFile(file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+            let settings;
+            try {
+                settings = parseImportedSettings(reader.result);
+            } catch (e) {
+                alert(`Импорт не выполнен: ${e.message}`);
+                return;
+            }
+            if (!confirm(`Импортировать настройки (${Object.keys(settings).length} полей)? Текущие значения этих полей будут перезаписаны.`)) {
+                return;
+            }
+            chrome.storage.sync.set(settings, () => {
+                if (chrome.runtime.lastError) {
+                    alert(`Ошибка сохранения: ${chrome.runtime.lastError.message}`);
+                    return;
+                }
+                loadSettings();
+                alert('Settings imported');
+            });
+        };
+        reader.onerror = () => alert('Не удалось прочитать файл');
+        reader.readAsText(file);
+    }
+
+    const importFileInput = document.getElementById('importFile');
+    document.getElementById('exportSettings').addEventListener('click', exportSettings);
+    document.getElementById('importSettings').addEventListener('click', () => importFileInput.click());
+    importFileInput.addEventListener('change', () => {
+        const file = importFileInput.files && importFileInput.files[0];
+        importFileInput.value = ''; // щоб можна було обрати той самий файл повторно
+        if (file) importSettingsFromFile(file);
+    });
+
     addProjectButton.addEventListener('click', () => addProjectRow());
     addMappingButton.addEventListener('click', () => addProjectMapping());
     addCalendarMappingButton.addEventListener('click', () => addCalendarMapping());

@@ -18,6 +18,11 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
   if (namespace === 'sync') {
     getSettings().then(data => {
       settings = data;
+      // Оновлюємо колір маркерів (могли змінитися ключові слова)
+      document.querySelectorAll('[data-timer-processed="true"]').forEach(eventEl => {
+        const marker = eventEl.querySelector('.cerber-cal-marker');
+        if (marker) updateMarkerState(marker, eventEl);
+      });
     });
   }
 });
@@ -30,12 +35,12 @@ function initializeExtension() {
     // Перевіряємо, чи є серед змін щось релевантне для календаря
     const hasRelevantChanges = mutations.some(mutation => {
       // Ігноруємо зміни в наших власних кнопках
-      if (mutation.target.classList && mutation.target.classList.contains('timer-btn')) {
+      if (mutation.target.classList && mutation.target.classList.contains('cerber-cal-marker')) {
         return false;
       }
 
       // Ігноруємо зміни в елементах, які вже мають наші кнопки
-      if (mutation.target.querySelector && mutation.target.querySelector('.timer-btn')) {
+      if (mutation.target.querySelector && mutation.target.querySelector('.cerber-cal-marker')) {
         return false;
       }
 
@@ -111,9 +116,13 @@ function addTimerButtons() {
           return;
         }
 
-        // Перевіряємо, чи вже є кнопка
-        const existingButton = event.querySelector('.timer-btn');
-        if (existingButton) {
+        // Вкладений елемент події, батько якої вже оброблений
+        if (event.parentElement && event.parentElement.closest('[data-timer-processed="true"]')) {
+          return;
+        }
+
+        // Перевіряємо, чи вже є маркер
+        if (event.querySelector('.cerber-cal-marker')) {
           event.setAttribute('data-timer-processed', 'true');
           return;
         }
@@ -123,52 +132,42 @@ function addTimerButtons() {
           return;
         }
 
-        // Створюємо кнопку
-        const button = createTimerButton(event);
+        // Маркер кріпимо до елемента, який малює кольоровий прямокутник події,
+        // щоб кут точно збігався з кутом "плашки" (а не з внутрішнім текстовим блоком з padding)
+        const eventContent = findMarkerHost(event);
+        if (!eventContent) return;
 
-        // Знаходимо найкращий контейнер для кнопки
-        const eventContent = findEventContainer(event);
+        const rect = eventContent.getBoundingClientRect();
+        if (rect.width <= 10 || rect.height <= 4) return; // Невидима / порожня подія
 
-        if (eventContent) {
-          // Перевіряємо, чи елемент видимий і має розміри
-          const rect = eventContent.getBoundingClientRect();
-
-          if (rect.width > 10 && rect.height > 9) { // Мінімальні розміри для події
-            // Встановлюємо позиціонування
-            const computedStyle = window.getComputedStyle(eventContent);
-            if (computedStyle.position === 'static') {
-              eventContent.style.position = 'relative';
-            }
-
-            // Додаємо кнопку з додатковими атрибутами для стійкості
-            button.setAttribute('data-extension-button', 'timer');
-            button.setAttribute('data-event-id', event.getAttribute('data-eventid') || 'unknown');
-            eventContent.appendChild(button);
-
-            // Позначаємо подію як оброблену з додатковими атрибутами
-            event.setAttribute('data-timer-processed', 'true');
-            event.setAttribute('data-timer-button-id', button.id);
-
-            // Додаємо обсервер для відстеження видалення кнопки
-            const buttonObserver = new MutationObserver((mutations) => {
-              mutations.forEach(mutation => {
-                if (mutation.type === 'childList' && mutation.removedNodes.length > 0) {
-                  const removedButton = Array.from(mutation.removedNodes).find(node =>
-                    node === button || (node.classList && node.classList.contains('timer-btn'))
-                  );
-
-                  if (removedButton) {
-                    event.removeAttribute('data-timer-processed');
-                    setTimeout(() => addTimerButtons(), 100);
-                    buttonObserver.disconnect();
-                  }
-                }
-              });
-            });
-
-            buttonObserver.observe(eventContent, { childList: true });
-          }
+        const hostStyle = window.getComputedStyle(eventContent);
+        if (hostStyle.position === 'static') {
+          eventContent.style.position = 'relative';
         }
+
+        // Маркер-"загнутий кут": влазить навіть у 15-хвилинну подію.
+        // Зелений — проєкт знайдено за ключовим словом, жовтий — треба обрати вручну.
+        const marker = document.createElement('div');
+        marker.className = 'cerber-cal-marker';
+        marker.setAttribute('data-extension-button', 'timer');
+        // Повторюємо заокруглення кута плашки
+        marker.style.setProperty('border-top-right-radius', hostStyle.borderTopRightRadius || '0', 'important');
+        updateMarkerState(marker, event);
+        eventContent.appendChild(marker);
+
+        event.setAttribute('data-timer-processed', 'true');
+        attachHoverPopup(event, eventContent);
+
+        // Якщо Google перемалював подію і прибрав маркер — додаємо знову
+        const markerObserver = new MutationObserver((mutations) => {
+          const removed = mutations.some(m => Array.from(m.removedNodes).includes(marker));
+          if (removed) {
+            event.removeAttribute('data-timer-processed');
+            markerObserver.disconnect();
+            setTimeout(() => addTimerButtons(), 100);
+          }
+        });
+        markerObserver.observe(eventContent, { childList: true });
       } catch (error) {
         console.error('Error adding timer button:', error);
       }
@@ -214,6 +213,41 @@ function isValidCalendarEvent(element) {
 }
 
 // Функція для знаходження найкращого контейнера для кнопки
+// Шукає елемент, що візуально є "плашкою" події: має непрозорий фон (або фонову
+// картинку — смугасті неприйняті події) і займає майже всю ширину події.
+function findMarkerHost(event) {
+  const eventRect = event.getBoundingClientRect();
+  const hasPaint = (el) => {
+    const cs = window.getComputedStyle(el);
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') return true;
+    const m = cs.backgroundColor.match(/rgba?\(([^)]+)\)/);
+    if (!m) return false;
+    const parts = m[1].split(',').map(s => parseFloat(s));
+    return parts.length < 4 || parts[3] > 0;
+  };
+  const coversEvent = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width >= eventRect.width * 0.9 && r.height >= eventRect.height * 0.9;
+  };
+
+  if (hasPaint(event)) return event;
+
+  // BFS по нащадках на невелику глибину
+  let level = [event];
+  for (let depth = 0; depth < 3 && level.length; depth++) {
+    const next = [];
+    for (const node of level) {
+      for (const child of node.children) {
+        if (child.classList.contains('cerber-cal-marker')) continue;
+        if (coversEvent(child) && hasPaint(child)) return child;
+        next.push(child);
+      }
+    }
+    level = next;
+  }
+  return event;
+}
+
 function findEventContainer(event) {
   // Пріоритетні селектори для контейнера кнопки (включаючи jsname структуру)
   const contentSelectors = [
@@ -238,27 +272,253 @@ function findEventContainer(event) {
   return event;
 }
 
-function createTimerButton(eventElement) {
-  const button = document.createElement('div');
-  button.className = 'timer-btn';
-  button.innerHTML = '⏱️';
-  button.title = 'Створити таймер';
+// ---------------- Hover-попап для старту таймера ----------------
 
-  button.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    e.preventDefault();
+const HOVER_SHOW_DELAY = 300;   // мс наведення до показу попапа
+const HOVER_HIDE_DELAY = 250;   // мс після виходу курсора до приховування
+const SUCCESS_CLOSE_DELAY = 500;
+const ERROR_RESET_DELAY = 1000;
 
-    const eventTitle = getEventTitle(eventElement);
-    if (!eventTitle) {
-      showNotification('Не вдалося отримати назву події', 'error');
-      return;
+// Вибір проєкту користувачем для конкретної події (живе до перезавантаження сторінки)
+const manualProjectChoice = new Map();
+
+const popupState = {
+  el: null,
+  eventElement: null,
+  anchor: null,
+  showTimer: null,
+  hideTimer: null,
+  busy: false
+};
+
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  fail: '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+  spinner: '<span class="cerber-pop__spinner"></span>'
+};
+
+function getEventKey(eventElement) {
+  return eventElement.getAttribute('data-eventid') || getEventTitle(eventElement);
+}
+
+// Єдиний список проєктів із вкладки "Projects" налаштувань
+function getProjectsList() {
+  return (settings && Array.isArray(settings.projects)) ? settings.projects : [];
+}
+
+// Проєкт для події: ручний вибір має пріоритет над збігом за ключовим словом
+function resolveProjectId(eventElement, title) {
+  const key = getEventKey(eventElement);
+  if (manualProjectChoice.has(key)) return manualProjectChoice.get(key);
+  return findProjectId(title) || '';
+}
+
+function updateMarkerState(marker, eventElement) {
+  const title = getEventTitle(eventElement);
+  const hasProject = !!resolveProjectId(eventElement, title);
+  marker.classList.toggle('cerber-cal-marker--matched', hasProject);
+}
+
+function attachHoverPopup(eventElement, anchor) {
+  if (eventElement._cerberHoverAttached) return; // маркер могли додати повторно
+  eventElement._cerberHoverAttached = true;
+  eventElement.addEventListener('mouseenter', () => {
+    clearTimeout(popupState.hideTimer);
+    if (popupState.el && popupState.eventElement === eventElement) return;
+    if (popupState.busy) return; // не перемикаємось, поки йде запит
+    clearTimeout(popupState.showTimer);
+    popupState.showTimer = setTimeout(() => openPopup(eventElement, findMarkerHost(eventElement) || anchor), HOVER_SHOW_DELAY);
+  });
+  eventElement.addEventListener('mouseleave', () => {
+    clearTimeout(popupState.showTimer);
+    scheduleHide();
+  });
+}
+
+function scheduleHide() {
+  clearTimeout(popupState.hideTimer);
+  popupState.hideTimer = setTimeout(() => {
+    if (!popupState.el || popupState.busy) return;
+    // Поки відкритий нативний дропдаун select — не ховаємо
+    const active = document.activeElement;
+    if (active && active.tagName === 'SELECT' && popupState.el.contains(active)) return;
+    if (popupState.el.matches(':hover')) return;
+    if (popupState.eventElement && popupState.eventElement.matches(':hover')) return;
+    closePopup();
+  }, HOVER_HIDE_DELAY);
+}
+
+function closePopup() {
+  clearTimeout(popupState.hideTimer);
+  clearTimeout(popupState.showTimer);
+  if (popupState.el) popupState.el.remove();
+  if (popupState.eventElement) popupState.eventElement.classList.remove('cerber-cal-active');
+  popupState.el = null;
+  popupState.eventElement = null;
+  popupState.anchor = null;
+  popupState.busy = false;
+}
+
+function isDarkPage() {
+  let node = document.querySelector('[role="main"]') || document.body;
+  while (node) {
+    const bg = getComputedStyle(node).backgroundColor;
+    const m = bg && bg.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/);
+    if (m && (m[4] === undefined || parseFloat(m[4]) > 0)) {
+      return (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) < 128;
     }
+    node = node.parentElement;
+  }
+  return false;
+}
 
-    await createTimer(eventTitle, button);
+function buildProjectOptions(select, selectedId) {
+  const projects = getProjectsList();
+  select.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = projects.length ? '— выберите проект —' : '— нет проектов в настройках —';
+  select.appendChild(placeholder);
+  projects.forEach(project => {
+    const option = document.createElement('option');
+    option.value = project.projectId;
+    option.textContent = project.name;
+    select.appendChild(option);
+  });
+  if (selectedId && !projects.some(p => p.projectId === selectedId)) {
+    const option = document.createElement('option');
+    option.value = selectedId;
+    option.textContent = `(нет в списке) ${selectedId}`;
+    select.appendChild(option);
+  }
+  select.value = selectedId || '';
+}
+
+function openPopup(eventElement, anchor) {
+  if (!document.contains(anchor)) return;
+  closePopup();
+
+  const title = getEventTitle(eventElement);
+  const projectId = resolveProjectId(eventElement, title);
+  const autoMatched = !manualProjectChoice.has(getEventKey(eventElement)) && !!projectId;
+
+  const pop = document.createElement('div');
+  pop.className = 'cerber-pop' + (isDarkPage() ? ' cerber-pop--dark' : '');
+  pop.innerHTML = `
+    <div class="cerber-pop__title"></div>
+    <div class="cerber-pop__row">
+      <select class="cerber-pop__select"></select>
+      <button type="button" class="cerber-pop__start" title="Запустить таймер"></button>
+    </div>
+    <div class="cerber-pop__hint"></div>
+  `;
+  const titleEl = pop.querySelector('.cerber-pop__title');
+  titleEl.textContent = title;
+  titleEl.title = title;
+
+  const select = pop.querySelector('.cerber-pop__select');
+  const startBtn = pop.querySelector('.cerber-pop__start');
+  const hint = pop.querySelector('.cerber-pop__hint');
+  buildProjectOptions(select, projectId);
+
+  const refresh = () => {
+    startBtn.disabled = !select.value || popupState.busy;
+    if (!select.value) hint.textContent = 'Проект не найден — выберите из списка';
+    else if (autoMatched && select.value === projectId) hint.textContent = 'Подобран по ключевому слову';
+    else hint.textContent = '';
+  };
+  setStartButtonState(startBtn, 'idle');
+  refresh();
+
+  select.addEventListener('change', () => {
+    manualProjectChoice.set(getEventKey(eventElement), select.value);
+    const marker = anchor.querySelector('.cerber-cal-marker');
+    if (marker) updateMarkerState(marker, eventElement);
+    refresh();
+  });
+  select.addEventListener('blur', () => scheduleHide());
+
+  startBtn.addEventListener('click', async () => {
+    if (popupState.busy || !select.value) return;
+    popupState.busy = true;
+    select.disabled = true;
+    setStartButtonState(startBtn, 'loading');
+
+    const ok = await createTimer(title, select.value);
+    if (popupState.el !== pop) return; // попап вже закрили
+
+    if (ok) {
+      setStartButtonState(startBtn, 'success');
+      setTimeout(() => {
+        if (popupState.el === pop) closePopup();
+      }, SUCCESS_CLOSE_DELAY);
+    } else {
+      setStartButtonState(startBtn, 'error');
+      setTimeout(() => {
+        if (popupState.el !== pop) return;
+        popupState.busy = false;
+        select.disabled = false;
+        setStartButtonState(startBtn, 'idle');
+        refresh();
+        scheduleHide();
+      }, ERROR_RESET_DELAY);
+    }
   });
 
-  return button;
+  // Не даємо Google Calendar обробляти кліки/клавіші всередині попапа
+  ['mousedown', 'mouseup', 'click', 'dblclick', 'keydown'].forEach(type => {
+    pop.addEventListener(type, e => {
+      if (type === 'keydown' && e.key === 'Escape' && !popupState.busy) closePopup();
+      e.stopPropagation();
+    });
+  });
+  pop.addEventListener('mouseenter', () => clearTimeout(popupState.hideTimer));
+  pop.addEventListener('mouseleave', () => scheduleHide());
+
+  document.body.appendChild(pop);
+  popupState.el = pop;
+  popupState.eventElement = eventElement;
+  popupState.anchor = anchor;
+  eventElement.classList.add('cerber-cal-active');
+  positionPopup(pop, anchor);
 }
+
+function positionPopup(pop, anchor) {
+  const r = anchor.getBoundingClientRect();
+  const pw = pop.offsetWidth;
+  const ph = pop.offsetHeight;
+  const margin = 6;
+  const vw = document.documentElement.clientWidth;
+  const vh = document.documentElement.clientHeight;
+
+  // Праворуч від події, якщо влазить; інакше — ліворуч
+  let left = r.right + margin;
+  if (left + pw > vw - margin) left = r.left - pw - margin;
+  if (left < margin) left = Math.max(margin, Math.min(vw - pw - margin, r.left));
+
+  let top = r.top;
+  if (top + ph > vh - margin) top = vh - ph - margin;
+  if (top < margin) top = margin;
+
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+function setStartButtonState(button, state) {
+  button.dataset.state = state;
+  button.innerHTML = {
+    idle: ICONS.play,
+    loading: ICONS.spinner,
+    success: ICONS.ok,
+    error: ICONS.fail
+  }[state];
+}
+
+// Попап прив'язаний до позиції події — при скролі календаря ховаємо його
+window.addEventListener('scroll', () => {
+  if (popupState.el && !popupState.busy) closePopup();
+}, true);
 
 function getEventTitle(eventElement) {
   // Пріоритетні селектори для отримання чистого заголовку події
@@ -376,34 +636,28 @@ function findProjectId(title) {
   return null;
 }
 
-async function createTimer(title, buttonElement) {
+// Створює таймер у Cerber. Повертає true при успіху; помилки показує нотифікацією.
+async function createTimer(title, projectId) {
   if (!settings || !settings.meeting_category_id) {
     showNotification('Будь ласка, налаштуйте extension (Meeting Category ID на вкладці Jira)', 'error');
-    return;
+    return false;
+  }
+  if (!projectId) {
+    showNotification(`Не обрано проєкт для події: "${title}"`, 'error');
+    return false;
   }
 
-  // Показуємо лоадер
-  const originalContent = buttonElement.innerHTML;
-  buttonElement.innerHTML = '⏳';
-  buttonElement.style.pointerEvents = 'none';
-
   try {
-    const projectId = findProjectId(title);
-
-    if (!projectId) {
-      console.error('No project ID found for event title:', title);
-      showNotification(`Не знайдено Project ID для події: "${title}"`, 'error');
-      buttonElement.innerHTML = originalContent;
-      buttonElement.style.backgroundColor = '#ffcccc';
-      buttonElement.style.pointerEvents = 'auto';
-      return;
-    }
-
     // Переконуємось, що сесія Cerber активна (встановлює cookie в background).
     await fetchToken();
 
     // Пробуємо знайти таск за назвою події (прив'язуємо таймер, якщо збіг рівно один).
-    const taskId = await getTaskId(projectId, title);
+    let taskId = null;
+    try {
+      taskId = await getTaskId(projectId, title);
+    } catch (e) {
+      console.warn('Task lookup failed, creating timer without task:', e);
+    }
 
     const payload = {
       title: title,
@@ -411,7 +665,6 @@ async function createTimer(title, buttonElement) {
       category_id: settings.meeting_category_id,
       timer_type: settings.selectedLocation === 'OFFICE' ? 'FROM_OFFICE' : 'FROM_HOME'
     };
-
     if (taskId) {
       payload.task_id = taskId;
     }
@@ -422,29 +675,19 @@ async function createTimer(title, buttonElement) {
       'X-Content-Scope': 'OWNER'
     }, payload);
 
-    if (response.success) {
-      buttonElement.innerHTML = originalContent;
-      buttonElement.style.backgroundColor = '#90EE90';
-      showNotification('Таймер створено успішно!', 'success');
-    } else {
-      console.error('Timer creation failed:', response);
-      showNotification(`Помилка створення таймера: ${response.error || 'Unknown error'}`, 'error');
-      buttonElement.innerHTML = originalContent;
-      buttonElement.style.backgroundColor = '#ffcccc';
-    }
+    if (response.success) return true;
+
+    console.error('Timer creation failed:', response);
+    showNotification(`Помилка створення таймера: ${response.error || 'Unknown error'}`, 'error');
+    return false;
   } catch (error) {
     console.error('Timer creation exception:', error);
-
     if (error && error.toString && error.toString().includes('Failed to fetch token')) {
       showNotification('Помилка авторизації. Будь ласка, перевірте налаштування email та пароля в extension.', 'error');
     } else {
-      showNotification(`Помилка: ${error.message || error}`, 'error');
+      showNotification(`Помилка: ${(error && error.message) || error}`, 'error');
     }
-
-    buttonElement.innerHTML = originalContent;
-    buttonElement.style.backgroundColor = '#ffcccc';
-  } finally {
-    buttonElement.style.pointerEvents = 'auto';
+    return false;
   }
 }
 

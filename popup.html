@@ -131,6 +131,37 @@
             background-color: #45a049;
         }
 
+        .backup-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .backup-row button {
+            background-color: #fff;
+            color: #4CAF50;
+            border: 1px solid #4CAF50;
+        }
+
+        .export-option {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #555;
+            cursor: pointer;
+        }
+
+        .export-option input {
+            width: auto;
+            margin: 0;
+            padding: 0;
+        }
+
+        .backup-row button:hover {
+            background-color: #eef7ee;
+        }
+
         .work-from-wrapper {
             display: grid;
             grid-template-columns: 60px 1fr;
@@ -302,6 +333,15 @@
 </div>
 
 <button id="save">Save</button>
+<div class="backup-row">
+    <button type="button" id="exportSettings" title="Скачать все сохранённые настройки в JSON-файл">Export JSON</button>
+    <button type="button" id="importSettings" title="Загрузить настройки из JSON-файла (перезапишет текущие)">Import JSON</button>
+</div>
+<label class="export-option">
+    <input type="checkbox" id="excludePassword" checked>
+    Не включать пароль в экспорт
+</label>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
 <script src="popup.js"></script>
 </body>
 </html>
