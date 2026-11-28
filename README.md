@@ -1,76 +1,146 @@
-## Jira to Cerber Chrome Extension
+## Cerber Timers — Jira & Google Calendar
 
-This plugin allows you to start timers in Cerber with a single button click. The timer will be started with the ticket number, ticket title, selected task ID corresponding to the ticket, pre-saved workplace, and the selected task type (development/analysis/meeting/bug fixing).
+A Chrome extension that starts [Cerber](https://cerber.cpcs.team) timers in one click:
+
+- **From Jira tickets.** Timer buttons next to the ticket actions start a timer with the ticket number and title, the matching Cerber task, your saved workplace and the task type you pick (development / analysis / meeting / bug fixing).
+- **From Google Calendar events.** Hover an event and start a "Meeting" timer for it, with the project picked automatically from keywords in the event title or chosen from a dropdown.
+
+The extension talks to the Cerber v2 API (`https://cerber.cpcs.team/api/v2`).
+
+---
+
+### Jira integration
 
 ![Action buttons](./readme-images/buttons.png)
 
-Additionally, two buttons have been added:
-- The first button copies the ticket number and title in a format that complies with Git rules + text for the commit message. 
+On the ticket page of every configured Jira project, 6 buttons are added next to the ticket actions.
+
+**Copy buttons**
+- The first button copies the ticket number and title in two formats: one for a Git branch and one for a commit message.
   <br/>**DOE-102-Update-S3-Verification-lambda** ` - can be used for Git branches`
   <br/>**DOE-102 - Update S3 Verification lambda** ` - can be used in git commit messages`
-- The second button simply copies the ticket description and its number for manual timer start in Cerber.
+- The second button (copy icon with a "C") copies the ticket number and title for starting a timer by hand in Cerber.
   <br/>**#DOE-102 - Update S3 Verification lambda**
 
-Once you click the start work button, it will light up blue, indicating that a request exchange with the Cerber server is in progress. If the button turns green, the timer has been successfully started. If it turns red, an error occurred while exchanging information with Cerber. In case of an error, you can try analyzing it using Chrome dev tools and/or submit the issue on GitHub for detailed analysis by the author.
+**Timer buttons:** Development, Analysis, Meeting, Bug Fixing.
+- The timer title is `#TICKET-NUMBER - Ticket title`.
+- The Cerber project comes from the Jira mapping (subdomain + project shortcode → project).
+- If exactly one Cerber task in that project matches the ticket number, the timer is linked to that task.
+- The button turns **blue** while the request is in progress, **green** if the timer started, and **red** if something went wrong. On errors, check the Chrome dev tools console or open an issue on GitHub.
 
-### Extension Installation:
+---
+
+### Google Calendar integration
+
+On `calendar.google.com`, every event gets a small **corner marker** in its top-right corner. It fits even 15-minute events.
+
+- 🟢 **Green:** a Cerber project was found for the event by keyword (see *Calendar* settings), or you already picked one.
+- 🟡 **Yellow:** no project was found yet. Pick one in the popup.
+
+**Hover an event** and two things happen:
+
+1. If a project is selected, the corner turns into a blue **▶ play button** inside the event. Click it to start the timer right away, without moving to the popup.
+2. A **popup** opens next to the event:
+   - **Timer title.** Defaults to the event title, but you can edit it. **Enter** starts the timer. **Esc** in the field restores the event title, and a second **Esc** closes the popup.
+   - **Project dropdown.** Lists the projects from the *Projects* settings tab. The keyword match is preselected, with the hint *"Подобран по ключевому слову"*. If nothing matched, choose a project by hand. Your choice is remembered for that event until the page is reloaded.
+   - **▶ button.** Starts the timer.
+
+**Start feedback.** The play button in the event and the ▶ button in the popup always show the same state:
+- **Blue spinner:** the request is in progress.
+- **Green ✓:** the timer started. A *"Таймер запущен"* toast appears and the popup closes after half a second.
+- **Red ✕:** the timer could not start. An error toast shows the reason, and after a second the button is ready to retry.
+- If Cerber does not answer within 20 seconds, the start counts as failed.
+
+Calendar timers use:
+- the **Meeting** category ID (General tab);
+- the **Work from** setting (General tab);
+- a link to a Cerber task if exactly one task in the project matches the timer title.
+
+The aggregated **"N pending tasks"** chip from Google Tasks is skipped. Individual tasks with a set time get the marker like normal events.
+
+---
+
+### Extension Installation
 1. Download the zip archive and extract the project code into any folder.
 2. Open the Chrome browser.
 3. Navigate to `chrome://extensions/`.
-4. Click the "Load unpacked extension" button.
+4. Turn on **Developer mode** and click **Load unpacked**.
 5. Select the folder from step 1.
-6. Click the "Select folder" button.
-7. The extension icon will appear in the extension tab (located after the address bar).
+6. The extension icon appears in the extensions menu, next to the address bar.
 
-### Extension Configuration:
-1. Click the extension icon.
-2. In the popup window, enter your login/password (these credentials are only used for browser-level storage and submission to Cerber. Since Cerber sessions periodically expire, authorization happens before each timer start).
-3. Select **Work From**: office/home - this setting, like other settings in this popup, will be saved and won't need to be selected each time you launch the browser.
-4. **Category IDs** - you can leave them as is; they are essentially static but are available for modification if necessary.
-5. Add relationships of **Jira Subdomain**, **Jira Project Shortcode**, and **Cerber Project ID** for each project you are working on. 
-For example, for the Cerber project ticket URL: `https://cpcs.atlassian.net/browse/CER-986`
-    - **Jira Subdomain**: "cpcs"
-    - **Jira Project Shortcode**: "CER"
-    - **Cerber Project ID**: 18573fa7-ef15-4540-b0d7-c82b58bf31e9 (a UUID; the project ID in Cerber can be found on the page `https://cerber.cpcs.team/projects` or by contacting the author if access to this page is restricted).
+After updating the code, click **Reload** on the extension card in `chrome://extensions/` and refresh the open Jira / Google Calendar tabs.
 
-   Repeat this for all projects you are working on (if needed).
-6. Click Save button (!)
+---
+
+### Extension Configuration
+
+Click the extension icon to open the settings. They are split into four tabs. **Click Save (!)** after making changes.
 
 ![Settings Example](./readme-images/settings-example.png)
 
-After these settings are configured, 6 buttons will appear on the ticket page of the specified projects:
-- Clicking the first two buttons will copy the mentioned information to the clipboard.
-- The remaining 4 buttons will start the timer. To check it - go to the Cerber page and refresh it, the current open timer should be with the selected ticket's title. 
+#### General
+- **Cerber Email / Password.** Your Cerber credentials are stored only in the browser's extension storage and are sent only to Cerber. Cerber sessions expire from time to time, so the extension logs in before each timer start.
+- **Work from:** office or home. Used for every timer, Jira and Calendar alike.
+- **Category IDs:** Analysis, Development, Meeting, Bug Fixing. You can usually leave them as they are, and change them only if the categories change in Cerber. **Meeting** is also used for Google Calendar timers.
+
+#### Projects
+One shared list of Cerber projects: a **name** of your choice plus the **Cerber Project ID** (UUID). Every project dropdown on the Jira and Calendar tabs and in the Calendar popup uses this list.
+
+You can find a project's UUID on `https://cerber.cpcs.team/projects`. If you can't access that page, contact the author.
+
+#### Jira
+Add a mapping for each Jira project you work on: **Jira Subdomain** + **Jira Project Shortcode** → **Cerber Project** (chosen from the Projects list).
+
+For example, for the ticket URL `https://cpcs.atlassian.net/browse/CER-986`:
+- **Jira Subdomain**: `cpcs`
+- **Jira Project Shortcode**: `CER`
+- **Cerber Project**: Cerber
+
+#### Calendar
+Add **keyword → project** mappings, for example `Coastal Marinas` → Coastal Marinas or `BPMS` → BPMS.
+- The match is case-insensitive and looks for the keyword anywhere in the event title.
+- The first matching mapping wins.
+- Events without a match can still be started by choosing a project in the popup.
+
+#### Export / Import settings
+Under the **Save** button:
+- **Export JSON** downloads all saved settings to `cerber-timers-settings-YYYY-MM-DD.json`. Export uses the *saved* settings, so click Save first if you changed something.
+- **"Не включать пароль в экспорт"** (don't include the password) is on by default. Turn it off only if you really need the password in the file, since it is stored there in plain text.
+- **Import JSON** loads settings from such a file. It also accepts a plain settings object. After a confirmation, the imported settings are saved straight away. Only the fields present in the file are overwritten, so importing a file without a password keeps your current one.
+
+---
 
 ## FAQ
 
-### 1. **What is the purpose of this plugin?**
-The plugin simplifies starting timers in Cerber with just one button click. It automatically includes details such as the ticket number, title, task ID, work location, and task type (e.g., development, analysis, meeting, bug fixing).
+### 1. What is the purpose of this extension?
+It starts Cerber timers in one click, either from a Jira ticket or from a Google Calendar event. It fills in the title, project, task, workplace and category for you.
 
-### 2. **What happens if I click the start work button?**
-Once clicked, the button will turn blue, indicating communication with the Cerber server. If successful, it will turn green, signaling the timer has started. If there's an error, the button will turn red.
+### 2. What happens when I click a start button?
+The button turns blue while the extension talks to Cerber. Green means the timer started, red means an error occurred. In Google Calendar you also get a toast with the result.
 
-### 3. **How do I install the plugin?**
-1. Download the zip file and extract it.
-2. Open Chrome and go to `chrome://extensions/`.
-3. Click "Load unpacked extension."
-4. Select the extracted folder and load the extension.
+### 3. How do I install the extension?
+See [Extension Installation](#extension-installation): load the extracted folder as an unpacked extension in `chrome://extensions/`.
 
-### 4. **What credentials are required to use the plugin?**
-You will need to input your Cerber login and password. These credentials are only stored in the browser and used for session management with Cerber.
+### 4. What credentials are required?
+Your Cerber login and password. They are stored only in the browser and used only to log in to Cerber.
 
-### 5. **How do I configure the plugin for Jira and Cerber integration?**
-In the plugin’s settings, add the Jira Subdomain, Jira Project Shortcode, and Cerber Project ID for each project. This enables the plugin to work across multiple projects.
+### 5. How do I set up the Jira integration?
+Add your projects on the **Projects** tab, then on the **Jira** tab map each Jira subdomain + project shortcode to one of them.
 
-### 6. **What does each button in the ticket page do?**
-- Two buttons copy formatted ticket info for Git commit messages or manual timer start in Cerber.
-- The other four buttons start the timer with different task types (development, analysis, meeting, bug fixing).
+### 6. How do I set up the Google Calendar integration?
+Add your projects on the **Projects** tab, then on the **Calendar** tab add keywords that appear in your meeting titles and map them to projects. Make sure the **Meeting** category ID on the General tab is correct.
 
-### 7. **What should I do if the button turns red after starting a timer?**
-A red button indicates an error occurred during communication with the Cerber server. You can check the Chrome developer tools for more information or submit the error to GitHub for analysis.
+### 7. A calendar event shows a yellow corner. What does it mean?
+No keyword matched the event title. Hover the event, choose a project in the popup and click ▶. To make it automatic next time, add a keyword on the Calendar tab.
 
-### 8. **How can I check the Cerber Project ID?**
-You can find the Cerber Project ID on the project page (`https://cerber.cpcs.team/projects`) or contact the author if you don't have access to the page.
+### 8. Can I change the timer title for a calendar event?
+Yes. Click the title field in the popup, edit it and press Enter or ▶.
 
-### 9. **Can I modify the Category IDs?**
-Yes, although Category IDs are mostly static, the option to modify them is available in case of changes in Cerber's setup or task categorization.
+### 9. What should I do if the button turns red?
+For Google Calendar, read the error toast. For Jira, or for more detail, open Chrome dev tools (Console). Common causes are a wrong email or password, a missing project mapping or a wrong category ID. If that doesn't help, open an issue on GitHub.
+
+### 10. How do I move my settings to another browser or computer?
+Use **Export JSON** on one machine and **Import JSON** on the other. The password is not exported by default, so enter it again after the import.
+
+### 11. Can I modify the Category IDs?
+Yes. They rarely change, but you can edit them on the General tab if Cerber's categories change.
